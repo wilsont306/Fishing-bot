@@ -48,6 +48,20 @@ To also record a training CSV:
 python slider_bot.py --record slider_training_data.csv
 ```
 
+## Faster detection in C (optional)
+
+The per-frame color detection also has a C version in `native/vision.c`,
+which returns exactly the same results as the NumPy code and runs about
+20 to 37 times faster on the detection step. Build it once:
+
+```powershell
+native\build.bat
+```
+
+The startup message shows `Detector: C` when it is in use. Without the
+build, the bot runs on NumPy as before. See `native/README.md` for the
+parity tests and benchmark.
+
 ## Controls
 
 | Key | Action |
@@ -87,6 +101,10 @@ The trainer quarantines weak sessions, balances samples across recording runs, t
 | `slider_model_v4.npz` | Stable safety-reference model |
 | `train_slider_model.py` | Robust offline trainer for recorded CSV data |
 | `requirements.txt` | Python dependencies |
+| `native/vision.c` | C port of the per-frame detectors |
+| `vision_native.py` | ctypes bindings with NumPy fallback |
+| `tests/` | Parity tests (C vs NumPy) and synthetic frames |
+| `bench/bench_vision.py` | Detection speed benchmark |
 
 ## Repository description
 

@@ -452,7 +452,7 @@ def color_bbox(frame_bgr, lower, upper, min_height=12, max_height=70):
     return int(top), int(bottom), int(left), int(right)
 
 
-def find_box(frame_bgr):
+def find_box_numpy(frame_bgr):
     """Box can currently be yellow OR green - find whichever is present.
     Returns rows, state, and an optional horizontal track estimate."""
     yellow = rows_matching(frame_bgr, YELLOW_LOWER, YELLOW_UPPER)
@@ -564,7 +564,7 @@ def largest_filled_run(frame_bgr, lower, upper, min_fill_frac=0.25, min_pixels=3
     return int(top), int(bottom)
 
 
-def find_white_slider(frame_bgr, track_x, previous_center=None):
+def find_white_slider_numpy(frame_bgr, track_x, previous_center=None):
     """Locate a realistic solid slider block, rejecting tall outline regions."""
     if track_x is None:
         left, right = 0, frame_bgr.shape[1] - 1
@@ -607,6 +607,31 @@ def find_white_slider(frame_bgr, track_x, previous_center=None):
                    key=lambda run: abs((run[0] + run[1]) / 2.0
                                        - previous_center))
     return max(candidates, key=lambda r: float(counts[r[0]:r[1] + 1].sum()))
+
+
+# The two detectors above run on every frame. native/vision.c is a C port of
+# both that returns identical results (tests/test_vision_parity.py checks
+# this) and is used whenever the compiled library is present.
+try:
+    from vision_native import load_detector
+    NATIVE_DETECTOR, NATIVE_STATUS = load_detector(
+        (YELLOW_LOWER, YELLOW_UPPER), (GREEN_LOWER, GREEN_UPPER),
+        (WHITE_LOWER, WHITE_UPPER), MAX_FRAME_JUMP_PX)
+except Exception as e:  # never let the optional speedup stop the bot
+    NATIVE_DETECTOR, NATIVE_STATUS = None, f"unavailable ({e})"
+
+
+def find_box(frame_bgr):
+    if NATIVE_DETECTOR is not None and NATIVE_DETECTOR.supports(frame_bgr):
+        return NATIVE_DETECTOR.find_box(frame_bgr)
+    return find_box_numpy(frame_bgr)
+
+
+def find_white_slider(frame_bgr, track_x, previous_center=None):
+    if NATIVE_DETECTOR is not None and NATIVE_DETECTOR.supports(frame_bgr):
+        return NATIVE_DETECTOR.find_white_slider(
+            frame_bgr, track_x, previous_center)
+    return find_white_slider_numpy(frame_bgr, track_x, previous_center)
 
 
 # ---------------------------------------------------------------------------
@@ -1487,6 +1512,8 @@ def main():
     bot_thread.start()
 
     print(f"Slider Auto-Hold Bot {BOT_VERSION} ready.")
+    print(f"Detector: {'C (native/vision.c)' if NATIVE_DETECTOR else 'NumPy'}"
+          f" - {NATIVE_STATUS}")
     if ml_model is not None:
         print(f"  prediction: ML model-predictive control ({model_path})")
         print(f"  online learning: enabled; autosaves every "
