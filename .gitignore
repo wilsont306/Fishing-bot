@@ -5,3 +5,11 @@ venv/
 slider_training_data*.csv
 slider_snapshot_*.png
 *.log
+
+# Compiled C detector (build it locally, see native/README.md)
+native/*.so
+native/*.dylib
+native/*.dll
+native/*.obj
+native/*.lib
+native/*.exp

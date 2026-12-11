@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  native-detector:
+    name: C detector (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install NumPy
+        run: python -m pip install numpy
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: make -C native
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: native\build.bat
+      - name: Parity tests (C must match NumPy)
+        env:
+          PARITY_FRAMES: "3000"
+        run: python -m unittest discover -s tests -v
+      - name: Fail if the C detector was skipped
+        run: python -c "import sys; sys.path[:0]=['tests','.']; import test_vision_parity as t; assert t.bot.NATIVE_DETECTOR, t.bot.NATIVE_STATUS; print(t.bot.NATIVE_STATUS)"
+      - name: Benchmark
+        run: python bench/bench_vision.py
